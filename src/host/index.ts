@@ -38,7 +38,8 @@ import { scanFallback } from './scan.ts'
 import type { HostConnection, HostLlm } from './types.ts'
 
 export const name = 'dsh-usage-panel'
-export const inject = ['timer', 'connection']
+// Connection.rpc registers routes on webServer via the calling plugin context.
+export const inject = ['timer', 'connection', 'webServer']
 
 const STALE_MS = 10 * 60 * 1000 // cache freshness window
 
