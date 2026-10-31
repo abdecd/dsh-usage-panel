@@ -24,22 +24,22 @@ function fork() {
   return child
 }
 
-test('0.2.0-rc.2 target peer dependencies and cohort consistency', () => {
+test('0.2.1-rc.5 target peer dependencies and cohort consistency', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   const peerDeps = pkg.peerDependencies || {}
   const devDeps = pkg.devDependencies || {}
 
-  // All @deepseek-ai/dsh-* peer dependencies must use exact ^0.2.0-rc.2 range
+  // All @deepseek-ai/dsh-* peer dependencies must use exact ^0.2.1-rc.5 range
   for (const [name, range] of Object.entries(peerDeps)) {
     if (name.startsWith('@deepseek-ai/dsh-')) {
-      assert.equal(range, '^0.2.0-rc.2', `peerDependency ${name} should have exact '^0.2.0-rc.2' range, got ${range}`)
+      assert.equal(range, '^0.2.1-rc.5', `peerDependency ${name} should have exact '^0.2.1-rc.5' range, got ${range}`)
     }
   }
 
-  // All @deepseek-ai/dsh-* devDependencies must be 0.2.0-rc.2 exact cohort
+  // All @deepseek-ai/dsh-* devDependencies must be 0.2.1-rc.5 exact cohort
   for (const [name, ver] of Object.entries(devDeps)) {
     if (name.startsWith('@deepseek-ai/dsh-')) {
-      assert.equal(ver, '0.2.0-rc.2', `devDependency ${name} should be exact '0.2.0-rc.2', got ${ver}`)
+      assert.equal(ver, '0.2.1-rc.5', `devDependency ${name} should be exact '0.2.1-rc.5', got ${ver}`)
     }
   }
 
