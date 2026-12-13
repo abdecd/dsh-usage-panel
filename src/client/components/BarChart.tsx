@@ -15,7 +15,7 @@ interface BarChartProps {
   onTip: (tip: Tip | null) => void
 }
 
-export function BarChart({ days, byModel, i18n, onTip }: BarChartProps): JSX.Element {
+export function BarChart({ days, byModel, i18n, onTip }: BarChartProps): React.JSX.Element {
   const t = i18n.t
   const locale = i18n.locale
   const rows = modelRows(byModel, t('donut.other'))
@@ -40,7 +40,7 @@ export function BarChart({ days, byModel, i18n, onTip }: BarChartProps): JSX.Ele
   const band = plotW / n
   const barW = Math.min(44, band * 0.6)
 
-  const yLines: JSX.Element[] = []
+  const yLines: React.JSX.Element[] = []
   for (let i = 0; i <= 4; i++) {
     const v = (yMax / 4) * i
     const y = PT + plotH - (v / yMax) * plotH
@@ -56,7 +56,7 @@ export function BarChart({ days, byModel, i18n, onTip }: BarChartProps): JSX.Ele
 
   const bars = rangeDays.map((d, i) => {
     const x = PL + band * i + (band - barW) / 2
-    const segs: JSX.Element[] = []
+    const segs: React.JSX.Element[] = []
     let acc = 0
     for (const r of rows) {
       const v = r.rest ? othersOf(d) : d.models[r.model] ? d.models[r.model]!.total : 0

@@ -14,7 +14,7 @@ interface HeatmapProps {
   onTip: (tip: Tip | null) => void
 }
 
-export function Heatmap({ days, i18n, onTip }: HeatmapProps): JSX.Element {
+export function Heatmap({ days, i18n, onTip }: HeatmapProps): React.JSX.Element {
   const t = i18n.t
   const locale = i18n.locale
   const byDate: Record<string, DayRecord> = {}
@@ -30,7 +30,7 @@ export function Heatmap({ days, i18n, onTip }: HeatmapProps): JSX.Element {
   const lead = weekdayIndexUTC(days[0]!.date)
   const heatWeeks = Math.ceil((lead + days.length) / 7)
   const monthLabels: string[] = []
-  const gridCells: JSX.Element[] = []
+  const gridCells: React.JSX.Element[] = []
   let prevMonth = -1
   for (let w = 0; w < heatWeeks; w++) {
     const monday = new Date(Date.UTC(firstDay.getUTCFullYear(), firstDay.getUTCMonth(), firstDay.getUTCDate() - lead + w * 7))

@@ -2,7 +2,7 @@
 //
 // Registered via ctx.sessionProjections.register() so DSH folds one event per
 // committed session event and checkpoints the state durably (write-behind by
-// sessionProjectionCache, cold-read ladder by restore/coldSnapshot). The
+// sessionProjectionCache, cold reads via sessionData). The
 // reducer is a pure function over plain-JSON state — fully unit-testable and
 // replay-safe across stateVersion bumps.
 //
@@ -233,6 +233,45 @@ function commitOpenStep(state: UsagePanelState, incomingKey: string): UsagePanel
   return state
 }
 
+function provisional(state: UsagePanelState, turn: number, stepNumber: number, time: number,
+  usage: { inputTokens?: number; outputTokens?: number; cacheReadTokens?: number; cacheWriteTokens?: number },
+): UsagePanelState {
+  const key = stepKey(turn, stepNumber)
+  const b = {
+    input: Number(usage.inputTokens) || 0,
+    output: Number(usage.outputTokens) || 0,
+    cacheRead: Number(usage.cacheReadTokens) || 0,
+    cacheWrite: Number(usage.cacheWriteTokens) || 0,
+  }
+  const next = commitOpenStep(state, key)
+  const existing = next.steps[key]
+  const step: StepState = existing
+    ? { ...existing, buckets: add(existing.buckets, b), lastTime: time }
+    : {
+        buckets: b,
+        lastTime: time,
+        model: next.currentModel,
+        provider: next.currentProvider,
+        mode: 'provisional',
+      }
+  return {
+    ...next,
+    steps: { ...next.steps, [key]: step },
+    openStep: key,
+  }
+}
+
+// Settlements embed stream chunks in rc.1. Only replay them without a final bill.
+function foldStream(state: UsagePanelState, event: Extract<SessionEvent, { type: 'assistant/attempt' | 'assistant/message' }>): UsagePanelState {
+  const { turn, step, stream } = event.data
+  for (const record of stream ?? []) {
+    if (record.type === 'chunk' && record.chunk.type === 'usage') {
+      state = provisional(state, turn, step, record.time, record.chunk.usage)
+    }
+  }
+  return state
+}
+
 /**
  * Pure transition: previous state + one committed session event → next state.
  * Returns the SAME reference for unrelated events (zero downstream work, per
@@ -273,31 +312,10 @@ export function applyEvent(state: UsagePanelState, event: SessionEvent): UsagePa
       if (!isCounted(state, event)) return state
       const chunk = event.data.chunk
       if (!chunk || chunk.type !== 'usage' || !chunk.usage) return state
-      const key = stepKey(event.data.turn, event.data.step)
-      const usage = chunk.usage
-      const b = {
-        input: Number(usage.inputTokens) || 0,
-        output: Number(usage.outputTokens) || 0,
-        cacheRead: Number(usage.cacheReadTokens) || 0,
-        cacheWrite: Number(usage.cacheWriteTokens) || 0,
-      }
-      let next = commitOpenStep(state, key)
-      const existing = next.steps[key]
-      const step: StepState = existing
-        ? { ...existing, buckets: add(existing.buckets, b), lastTime: event.time }
-        : {
-            buckets: b,
-            lastTime: event.time,
-            model: next.currentModel,
-            provider: next.currentProvider,
-            mode: 'provisional',
-          }
-      return {
-        ...next,
-        steps: { ...next.steps, [key]: step },
-        openStep: key,
-      }
+      return provisional(state, event.data.turn, event.data.step, event.time, chunk.usage)
     }
+    case 'assistant/attempt':
+      return isCounted(state, event) ? foldStream(state, event) : state
     case 'assistant/message': {
       if (!isCounted(state, event)) return state
 
@@ -310,7 +328,7 @@ export function applyEvent(state: UsagePanelState, event: SessionEvent): UsagePa
         ? { ...state, currentModel: route.model, currentProvider: route.provider }
         : state
       const usage = event.data.usage
-      if (!usage) return routed
+      if (!usage) return foldStream(routed, event)
       const key = stepKey(event.data.turn, event.data.step)
       const b = {
         input: Number(usage.inputTokens) || 0,

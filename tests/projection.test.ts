@@ -5,6 +5,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
+import { countUsageEvents } from '../src/host/history.ts'
 import { applyEvent, foldEvents, initState, providerWindowOf, recentOf, seedBoundaryOf } from '../src/host/projection.ts'
 
 function ev(type: string, seq: number, time: number, data: unknown): SessionEvent {
@@ -377,4 +378,18 @@ test('unknown non-usage plugin events pass through unchanged', () => {
   }))
   assert.equal(next, initial)
   assert.equal(next.totals.input, 10)
+})
+
+test('rc.1 counts embedded usage once and lets the final bill replace provisional attempts', () => {
+  const step = { turn: 1, step: 1 }
+  const stream = [{ type: 'chunk', time: 100, chunk: { type: 'usage', usage: usage(10) } }]
+  const attempt = ev('assistant/attempt', 0, 100, { ...step, stream })
+  const message = ev('assistant/message', 1, 200, { ...step, stream, usage: usage(7, 2) })
+  const end = ev('step/end', 2, 300, step)
+  const events = [attempt, message, end]
+  assert.equal(countUsageEvents(events), 2)
+  assert.deepEqual(foldEvents(events).totals, { input: 7, output: 2, cacheRead: 0, cacheWrite: 0 })
+  const partial = ev('assistant/message', 1, 200, { ...step, stream, interrupted: true })
+  assert.equal(foldEvents([partial, end]).totals.input, 10)
+  assert.equal(countUsageEvents([partial, end]), 1)
 })

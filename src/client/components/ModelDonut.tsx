@@ -19,13 +19,13 @@ interface ModelDonutProps {
   onTip: (tip: Tip | null) => void
 }
 
-export function ModelDonut({ byModel, total, i18n, onTip }: ModelDonutProps): JSX.Element {
+export function ModelDonut({ byModel, total, i18n, onTip }: ModelDonutProps): React.JSX.Element {
   const t = i18n.t
   const locale = i18n.locale
   const rows = modelRows(byModel, t('donut.other'))
   const R = 70
   const C = 2 * Math.PI * R
-  const segs: JSX.Element[] = []
+  const segs: React.JSX.Element[] = []
   let acc = 0
   for (const r of rows) {
     const frac = total ? r.total / total : 0

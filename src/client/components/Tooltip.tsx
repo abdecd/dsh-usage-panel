@@ -2,7 +2,7 @@
 import type { Tip } from '../hooks.ts'
 import * as React from 'react'
 
-export function Tooltip({ tip }: { tip: Tip | null }): JSX.Element | null {
+export function Tooltip({ tip }: { tip: Tip | null }): React.JSX.Element | null {
   if (!tip) return null
   return (
     <div className="dsw-ust-tooltip show" style={{ left: tip.left, top: tip.top }}>

@@ -12,7 +12,7 @@ interface SessionsCardProps {
   i18n: I18n
 }
 
-export function SessionsCard({ sessions, i18n }: SessionsCardProps): JSX.Element {
+export function SessionsCard({ sessions, i18n }: SessionsCardProps): React.JSX.Element {
   const t = i18n.t
   const locale = i18n.locale
   if (!sessions.length) return <div />

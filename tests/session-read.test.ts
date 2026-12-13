@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Session, SessionId, SessionLogOffset, type SessionEvent } from '@deepseek-ai/dsh-session'
+import { createSession, attempt } from './session-fixture.ts'
+import { SessionId, SessionLogOffset, type SessionEvent } from '@deepseek-ai/dsh-session'
 import {
   isSeededSessionConstructorError,
   readSessionLog,
@@ -122,8 +123,8 @@ test('readSessionLog rethrows original error when error is not seeded constructo
 })
 
 test('scanFallback reads cold persistence directly and preserves fork usage', async () => {
-  const parent = Session.create(SessionId('parent-session'))
-  parent.append('assistant/chunk', { turn: 1, step: 1, chunk: { type: 'usage', usage: { inputTokens: 100 } } } as never)
+  const parent = createSession(SessionId('parent-session'))
+  parent.append('assistant/attempt', attempt(100))
   parent.append('step/end', { turn: 1, step: 1 } as never)
 
   const childId = SessionId('child-seeded-session')
@@ -172,15 +173,15 @@ test('scanFallback reads cold persistence directly and preserves fork usage', as
   assert.equal(overview.allTime.totals.input, 55)
 })
 
-for (const chunkOnly of [false, true]) {
-  test(`cold persistence repairs interrupted ${chunkOnly ? 'chunk' : 'message'} usage without changing source`, async () => {
-    const session = Session.create(SessionId('interrupted'))
+for (const attemptOnly of [false, true]) {
+  test(`cold persistence repairs interrupted ${attemptOnly ? 'attempt' : 'message'} usage without changing source`, async () => {
+    const session = createSession(SessionId('interrupted'))
     session.append('turn/start', { turn: 1 } as never)
     session.append('step/start', { turn: 1, step: 1 } as never)
-    if (chunkOnly) {
-      session.append('assistant/chunk', { turn: 1, step: 1, chunk: { type: 'usage', usage: { inputTokens: 42 } } } as never)
+    if (attemptOnly) {
+      session.append('assistant/attempt', attempt(42))
     }
-    const events = chunkOnly ? session.snapshotEvents() : [
+    const events = attemptOnly ? session.snapshotEvents() : [
       ...session.snapshotEvents(),
       { type: 'assistant/message', seq: session.seq, time: Date.now(), data: { turn: 1, step: 1, message: { role: 'assistant', content: [] }, usage: { inputTokens: 42 } } } as unknown as SessionEvent,
     ]

@@ -13,7 +13,8 @@ import { USAGE_PANEL_KEY, applyEvent, initState, usagePanelSchema, type UsagePan
 // sessions default to seq 0 so unseeded conversations count immediately.
 // v5: recover legacy assistant/message routes from message provenance.
 // v6: rc.1 initializes the fold from the exact inherited-event count.
-export const PROJECTION_STATE_VERSION = 6
+// v7: 0.3.0-rc.1 embeds usage in assistant settlement streams.
+export const PROJECTION_STATE_VERSION = 7
 
 type UsageProjectionDefinition = ProjectionDefinition<typeof USAGE_PANEL_KEY, UsagePanelState>
 export const usagePanelProjectionDefinition: UsageProjectionDefinition & {

@@ -13,7 +13,7 @@ interface ExportMenuProps {
   i18n: I18n
 }
 
-export function ExportMenu({ overview, i18n }: ExportMenuProps): JSX.Element {
+export function ExportMenu({ overview, i18n }: ExportMenuProps): React.JSX.Element {
   const t = i18n.t
   const [open, setOpen] = useState(false)
   const menuRef = useClickAway(() => setOpen(false))

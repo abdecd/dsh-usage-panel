@@ -40,7 +40,7 @@ test('host does not scan on startup or schedule idle scans; concurrent RPCs shar
     interval() { assert.fail('no idle scan timer') },
     effect(factory: any) { cleanup = factory() },
   }
-  apply(ctx as never)
+  await apply(ctx as never)
   await new Promise<void>((resolve) => setImmediate(resolve))
   assert.equal(lists, 0)
   const [a, b] = await Promise.all([rpc('overview', {}), rpc('overview', {})])

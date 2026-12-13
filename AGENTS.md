@@ -15,7 +15,7 @@ DeepSeek Harness 的 Token 用量统计插件（设置页「消耗统计」）�
 ## 2. 常用命令（v0.2.0 TS 化后）
 
 ```sh
-npm install          # devDeps: typescript / esbuild / @types/react / @deepseek-ai/* (DSH 0.2.0-rc.2, Cordis ^4.0.4, peer ^4.0.1；含 storage-domain、renderer、settings 类型)
+npm install          # devDeps: typescript / esbuild / @types/react / @deepseek-ai/* (DSH 0.3.0-rc.1, Cordis ~4.2.0, React ^19.3.1；含 storage-domain、renderer、settings 类型)
 npm run build        # esbuild: src/host → lib/index.js (ESM) + src/client → ModuleLoader CJS + 声明
 npm run typecheck    # tsc --noEmit (strict, noUncheckedIndexedAccess)
 npm test             # node --test（tests/ 纯函数单测，fixture 锁口径）
@@ -39,7 +39,7 @@ npm pack --dry-run   # 发布前人工确认清单
 - host 错误只返回**机器可读错误码**，client 按码查词典渲染——禁止 host 返回中文文案再由 client 正则匹配翻译（dashboard `i18n.tsx:26-45` 的脆做法）。
 - 纯函数先行：聚合/单位换算/四分位/导出防护等逻辑必须先抽成纯函数 + 单测，再进 UI。
 - 客户端 bundle 形态是硬契约：`window.__ModuleLoader__.load({ id: 'dsh-usage-panel', factory(require) })`，`exports.apply` + `exports.inject`。改这个形状等于破坏宿主加载。构建 = esbuild + `scripts/wrap-client.mjs`（wrapper 里 `var React = require('react')` 供经典 JSX transform 使用）。
-- **数据路径二选一（同一 reducer）**：投影模式（`sessionProjections` + `sessionProjectionCache`，增量落盘）与全量重扫模式（`sessionQuery` 重放）共用 `src/host/projection.ts` 的 `applyEvent`。加记账逻辑只改 reducer + 单测，两路同时生效。模式切换在 `src/host/index.ts` 的 `mode` 判定，fail-soft（注册失败 → scan → none）。两路之上另有 `storageDomain` 的 `usage_stats` 历史账本：以 `SessionPersistence.list()`（旧版 `listSnapshots()`）的 revision 命中每会话结果，原始日志删除后仍从账本聚合。
+- **数据路径二选一（同一 reducer）**：投影模式（`sessionProjections` + `sessionData`，增量落盘）与全量重扫模式（`sessionQuery` 重放）共用 `src/host/projection.ts` 的 `applyEvent`。加记账逻辑只改 reducer + 单测，两路同时生效。模式切换在 `src/host/index.ts` 的 `mode` 判定，fail-soft（注册失败 → scan → none）。两路之上另有 `storageDomain` 的 `usage_stats` 历史账本：以 `SessionPersistence.list()`（旧版 `listSnapshots()`）的 revision 命中每会话结果，原始日志删除后仍从账本聚合。
 - 测试：`tests/*.test.ts` 用 esbuild 编译后跑 Node 内置 test runner；fixture 锁口径（UTC 日桶、fork 去重、重试替换、压缩归因）。
 
 ## 5. 正确性红线（本项目的壁垒，任何重构不得破坏）
@@ -166,3 +166,7 @@ npm pack --dry-run   # 发布前人工确认清单
 
 - 改功能必同步 README.md + README.zh-CN.md（双语等价、口径声明、安装方式不变）。
 - 新增依赖/构建步骤 → 更新本文档 §2；新增踩坑 → 更新 §6；发布 → 检查 §3 门禁并核对 iteration-strategy.md 的完成定义。
+
+### DSH 0.3.0-rc.1 迁移
+
+`sessionProjections.register` 必须 await，注册由 fiber 回收。旧 `coldSnapshot` 已删除，冷读改为 `sessionData.open(id, { mode: 'read' })` + `getProjections`。`assistant/attempt` 与 `assistant/message` 内嵌 stream，只有缺少最终 usage 时才回放其中的 usage chunk，避免双计；旧 `assistant/chunk` 仍可读。Zod 与宿主对齐 4.6.6，React 19 使用 `React.JSX`。

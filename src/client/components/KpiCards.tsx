@@ -15,7 +15,7 @@ interface KpiCardsProps {
   i18n: I18n
 }
 
-export function KpiCards({ summary, coverage, i18n }: KpiCardsProps): JSX.Element {
+export function KpiCards({ summary, coverage, i18n }: KpiCardsProps): React.JSX.Element {
   const t = i18n.t
   const locale: Locale = i18n.locale
   const totals = summary.totals || { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 }

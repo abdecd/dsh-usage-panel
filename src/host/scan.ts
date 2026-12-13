@@ -1,6 +1,6 @@
 // dsh-usage-panel · fallback scan path (v0.1.0 logic ported to TS).
 //
-// Used when the sessionProjections / sessionProjectionCache services are
+// Used when the sessionProjections / sessionData services are
 // unavailable: folds through the SAME pure reducer as the projection path
 // (single accounting core). The durable usage_stats ledger is checked first;
 // only a missing or changed persistence revision replays a session log. Seed

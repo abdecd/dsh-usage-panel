@@ -67,7 +67,7 @@ interface StatsSectionProps {
   i18n: I18n
 }
 
-export function StatsSection({ rpc, i18n: baseI18n }: StatsSectionProps): JSX.Element {
+export function StatsSection({ rpc, i18n: baseI18n }: StatsSectionProps): React.JSX.Element {
   const i18n = useI18n(baseI18n)
   const t = i18n.t
   const locale = i18n.locale
@@ -133,7 +133,7 @@ export function StatsSection({ rpc, i18n: baseI18n }: StatsSectionProps): JSX.El
     subText = t('status.error', { msg: error })
   }
 
-  let body: JSX.Element
+  let body: React.JSX.Element
   if (!data && !error) {
     body = (
       <div className="dsw-ust-empty">

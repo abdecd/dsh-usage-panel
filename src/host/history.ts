@@ -98,8 +98,12 @@ export function countUsageEvents(events: readonly SessionEvent[], seedLength?: n
   for (const event of events) {
     if (event.seq < boundary) continue
     switch (event.type) {
+      case 'assistant/attempt':
       case 'assistant/message':
-        if (event.data.usage) count += 1
+        if (event.type === 'assistant/message' && event.data.usage) count += 1
+        else for (const record of event.data.stream ?? []) {
+          if (record.type === 'chunk' && record.chunk.type === 'usage') count += 1
+        }
         break
       case 'assistant/chunk':
         if (event.data.chunk && event.data.chunk.type === 'usage' && event.data.chunk.usage) count += 1

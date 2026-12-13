@@ -17,7 +17,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { SessionQueryEngine, SessionRecord } from '@deepseek-ai/dsh-session-query'
 import type { Session, SessionId, SessionStore } from '@deepseek-ai/dsh-session'
 import type { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
-import type { SessionProjectionCache } from '@deepseek-ai/dsh-session-projection-cache'
+import type { SessionDataService } from '@deepseek-ai/dsh-session-data'
 import { RPC_CHANNEL, RPC_OVERVIEW, type CoverageStats, type Overview, type RpcResult } from '../shared/contract.ts'
 import { mapScanSessions } from './scan-scheduler.ts'
 import { emptyAggregate, emptyOverview, finalizeOverview, mergeSessionValue, rankSessions } from './aggregate.ts'
@@ -44,7 +44,6 @@ export const inject = ['timer', 'connection', 'webServer']
 const STALE_MS = 10 * 60 * 1000 // cache freshness window
 
 import {
-  readSessionLog,
   type PersistenceSnapshotLike,
   type SessionPersistenceLike,
 } from './session-read.ts'
@@ -83,11 +82,11 @@ export async function listPersistenceRevisions(
   return result
 }
 
-export function apply(ctx: Context): void {
+export async function apply(ctx: Context): Promise<void> {
   const tag = '[dsh-usage-panel]'
   const sq = ctx.get('sessionQuery') as SessionQueryEngine | undefined
   const registry = ctx.get('sessionProjections') as SessionProjectionRegistry | undefined
-  const projCache = ctx.get('sessionProjectionCache') as SessionProjectionCache | undefined
+  const sessionData = ctx.get('sessionData') as SessionDataService | undefined
   const connection = ctx.get('connection') as HostConnection | undefined
   const llm = ctx.get('llm') as HostLlm | undefined
   const storageDomain = ctx.get('storageDomain') as StorageDomainLike | undefined
@@ -95,23 +94,21 @@ export function apply(ctx: Context): void {
   const sessionStore = ctx.get('sessions') as SessionStore | undefined
 
   let mode: CoverageStats['mode'] =
-    registry && projCache && sq ? 'projection' : sq ? 'scan' : 'none'
+    registry && sessionData && sq ? 'projection' : sq ? 'scan' : 'none'
 
   console.log(
     tag,
     'boot: mode=' + mode,
-    'services: sessionQuery=' + Boolean(sq) + ' sessionProjections=' + Boolean(registry) + ' sessionProjectionCache=' + Boolean(projCache) + ' storageDomain=' + Boolean(storageDomain) + ' sessionPersistence=' + Boolean(persistence),
+    'services: sessionQuery=' + Boolean(sq) + ' sessionProjections=' + Boolean(registry) + ' sessionData=' + Boolean(sessionData) + ' storageDomain=' + Boolean(storageDomain) + ' sessionPersistence=' + Boolean(persistence),
   )
 
   // Registration is an effect on this fiber: the unit's key disappears when
   // the plugin unloads. Fail-soft: any registration problem drops to scan.
-  let disposeUnit: (() => void) | null = null
   if (mode === 'projection') {
     try {
-      disposeUnit = registry!.register(usagePanelProjectionDefinition)
+      await registry!.register(usagePanelProjectionDefinition)
     } catch (err) {
       console.warn(tag, 'projection registration failed; falling back to full scan:', String((err as Error)?.message ?? err))
-      disposeUnit = null
       mode = 'scan'
     }
   }
@@ -227,7 +224,7 @@ export function apply(ctx: Context): void {
         const seedLength = session.inheritedEventCount
         let state: UsagePanelState
         if (mode === 'projection' && registry && !(seedLength && seedLength > 0)) {
-          state = registry.snapshot(session).values.usagePanel ?? foldEvents(session.snapshotEvents(), seedLength)
+          state = registry.getProjections(session, ['usagePanel']).values.usagePanel ?? foldEvents(session.snapshotEvents(), seedLength)
         } else {
           state = foldEvents(session.snapshotEvents(), seedLength)
         }
@@ -377,22 +374,22 @@ export function apply(ctx: Context): void {
         if (meta.live) {
           const events = meta.live.snapshotEvents()
           const inheritedEventCount = meta.live.inheritedEventCount
-          if (registry) value = registry.snapshot(meta.live).values.usagePanel
+          if (registry) value = registry.getProjections(meta.live, ['usagePanel']).values.usagePanel
           if (!value) value = foldEvents(events, inheritedEventCount)
           title = titleFromEvents(events)
           counted = countUsageEvents(events, inheritedEventCount)
           lastSeq = meta.live.seq - 1
         } else {
-          // rc.1 coldSnapshot consumes one validated observation, not a session id.
-          // Keep its header, lineage and events together to avoid torn fork cuts.
-          const log = await readSessionLog(sq!, persistence, id, !rec.live)
-          if (usageLedgerKey(log.session) !== meta.key) {
+          // Read one validated, read-only observation for both the fold and metadata.
+          const data = await sessionData!.open(id, { mode: 'read' })
+          if (usageLedgerKey(data.header) !== meta.key) {
             throw new Error('session lifecycle changed during scan; retry required')
           }
-          const snap = projCache!.coldSnapshot(log.session, log.inheritedEventCount, log.events)
+          const snap = registry!.getProjections(data, ['usagePanel'])
           value = snap.values.usagePanel
-          title = titleFromEvents(log.events)
-          counted = countUsageEvents(log.events, log.inheritedEventCount)
+          const events = data.snapshotEvents()
+          title = titleFromEvents(events)
+          counted = countUsageEvents(events, data.inheritedEventCount)
           lastSeq = snap.asOfSeq
         }
 
@@ -557,7 +554,6 @@ export function apply(ctx: Context): void {
 
   ctx.effect(() => async () => {
     disposed = true
-    if (disposeUnit) disposeUnit()
     if (disposeRpc) disposeRpc()
     await inflight?.catch(() => undefined)
     await Promise.allSettled([...liveCaptureTails.values()])
