@@ -15,7 +15,7 @@ DeepSeek Harness 的 Token 用量统计插件（设置页「消耗统计」）�
 ## 2. 常用命令（v0.2.0 TS 化后）
 
 ```sh
-npm install          # devDeps: typescript / esbuild / @types/react / @deepseek-ai/* (DSH 0.3.0-rc.1, Cordis ~4.2.0, React ^19.3.1；含 storage-domain、renderer、settings 类型)
+npm install          # devDeps: typescript / esbuild / @types/react / @deepseek-ai/* (DSH 0.4.0-rc.1, Cordis ~4.3.0, React ^19.3.1；含 storage-domain、renderer、settings 类型)
 npm run build        # esbuild: src/host → lib/index.js (ESM) + src/client → ModuleLoader CJS + 声明
 npm run typecheck    # tsc --noEmit (strict, noUncheckedIndexedAccess)
 npm test             # node --test（tests/ 纯函数单测，fixture 锁口径）
@@ -49,7 +49,7 @@ npm pack --dry-run   # 发布前人工确认清单
 3. **四桶记账**：input/output/cacheRead/cacheWrite 分开；v0.2.0 起升级为落盘投影后：流式 `assistant/chunk` 的 provisional usage 必须被最终 `assistant/message` 覆盖；`llm/retry` 独立计数；`compaction/summary` 独立归因；reasoning 已含于 output，不重复加。
 4. **日期口径 UTC**：dayKey 用 UTC 桶（v0.1.0 用本地时区，跨时区漂移），README 与 UI 必须显式声明口径。
 5. **只读承诺**：永不写回原始会话日志；投影 checkpoint 与 `usage_stats` 账本都是独立派生数据，不触碰原始日志。
-6. **安全边界**：RPC `{ authority: 'loopback' }`，不开放裸 HTTP 端口。
+6. **安全边界**：RPC 经 Connection 注册到需认证的 `webServer` 路由（DSH 0.4 已移除 per-channel `{ authority: 'loopback' }` 参数；Host/Origin 与认证由 Connection/WebServer 统一校验），不开放裸 HTTP 端口。
 7. **入口稳定**：`settings.section` id `usage-stats`、order 25、RPC 通道 `/usage-stats`——这些 id 被宿主配置引用，改名即破坏安装。
 
 ## 6. 踩坑记录（本项目真实踩过/分析确认的坑）
@@ -87,7 +87,7 @@ npm pack --dry-run   # 发布前人工确认清单
 - **`mergeSessionValue` 是纯函数**：返回值必须重新赋值（`a = mergeSessionValue(a, …)`），漏掉会静默丢数据——scan.ts 与 index.ts 都踩过。
 - **zod v4 的 `z.record` 签名变了**：`z.record(valueSchema)` 在 v4 里被当作 key schema；必须 `z.record(z.string(), valueSchema)`。
 - **`SessionId` 是品牌类型**：`readSession/readTitle/coldSnapshot` 拒绝裸 `string`；用 `header.id` 本体，别 `String()`。
-- **`@deepseek-ai/cordis` 版本是 `^4.0.1`**（cordis v4 fork），不是 rc.6 号段；所有 dsh 包的 peer 都要求它。
+- **`@deepseek-ai/cordis` 是 4.x 版本线**（cordis v4 fork，不是 rc.6 号段）；DSH 0.4.0-rc.1 全系 peer 要求 `~4.3.0`，插件 peer/dev 已对齐。
 - **投影状态里 `totals` 无 `total` 字段**（四桶即状态，total 是视图层派生）；断言/测试别直接读 `state.totals.total`。
 - **TS 经典 JSX transform 需要 `import * as React`**（否则 TS2686 UMD global）；esbuild 产物引用 wrapper 的 `var React`，两者同一模块实例。
 - **`node --test` 传目录不识别**：必须传 glob `'tests-dist/**/*.test.js'`（spawnSync 里字符串 glob 由 Node 展开）。
@@ -170,3 +170,10 @@ npm pack --dry-run   # 发布前人工确认清单
 ### DSH 0.3.0-rc.1 迁移
 
 `sessionProjections.register` 必须 await，注册由 fiber 回收。旧 `coldSnapshot` 已删除，冷读改为 `sessionData.open(id, { mode: 'read' })` + `getProjections`。`assistant/attempt` 与 `assistant/message` 内嵌 stream，只有缺少最终 usage 时才回放其中的 usage chunk，避免双计；旧 `assistant/chunk` 仍可读。Zod 与宿主对齐 4.6.6，React 19 使用 `React.JSX`。
+
+### DSH 0.4.0-rc.1 迁移
+
+- `connection.rpc.handle(channel, handler)` 移除第三参 `{ authority: 'loopback' }`；handler 实参为 `(endpoint, payload, signal, peer)`，返回异步 disposer（`() => Promise<void>`），卸载时需 await。认证与 Host/Origin 边界由 Connection/WebServer 的 authenticated route 负责。
+- DSH 0.4 的 timer 服务改名为 `std:timer`，且本插件扫描已改为按需触发、不再使用 `ctx.interval`；`inject` 只保留 `['connection', 'webServer']`。若保留旧 `'timer'`，整个插件会永久 `pending (waiting for service: timer)`，页面 RPC 不可用。`cordis-plugin-timer` devDep 与本地 `Context.interval` 增强已删除。
+- Cordis 升级至 `~4.3.0`（`pnpm peers check` 清空）；`package-lock.json`（CI `npm ci` 使用）与 `pnpm-lock.yaml` 必须双锁同步。
+- 回归测试：`tests/migration.test.ts` 断言 inject 不含 timer、真实 Cordis 下只注入 connection/webServer 即 ACTIVE、RPC 只传两参；`tests/scan-scheduler.test.ts` 断言 handle 调用参数数量为 2。

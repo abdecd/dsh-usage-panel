@@ -97,3 +97,10 @@
 - **保留语义**：账本是统计的历史源，不随 `sessionQuery` 列表变化、归档或原始会话日志删除而删除；会话 ID 重用通过生命周期 key 隔离。原始日志仍只读，账本是独立派生缓存。
 - **实时写入**：在 `session/event(turn/end)`、`session/flush` 与 `session/disposed` 边界保存 live 会话，首次扫描为既有会话回填；账本写失败 fail-soft，不影响当前统计读取。
 - **版本/验证**：使用 `SessionPersistence.listSnapshots()` 的轻量 revision，不计算完整日志 hash；若 revision 能力不可用，保守回退原有投影/全量重扫路径。`tests/history.test.ts` 锁定未变化零读取、单会话失效、删除行保留与 ID 重用隔离。
+
+## D19. DSH 0.4.0-rc.1 运行时兼容迁移
+
+- **决策**：对齐 DSH 0.4.0-rc.1 与 Cordis `~4.3.0`；移除已不存在的 `timer` inject 依赖（DSH 0.4 timer 服务改名 `std:timer`，且本插件无定时任务），host `inject` 仅保留 `['connection', 'webServer']`。
+- **RPC 适配**：`connection.rpc.handle` 在 0.4 中只接受 `(channel, handler)`，移除已删除的 `{ authority: 'loopback' }` 第三参；handler 接收 `(endpoint, payload, signal, peer)`，返回的异步 disposer 在 fiber 卸载时 await。路由认证与 Host/Origin 限制由 Connection/WebServer authenticated route 承担。
+- **依赖**：删除无用的 `@deepseek-ai/cordis-plugin-timer` devDependency 与本地 `Context.interval` 类型增强；`package-lock.json` 与 `pnpm-lock.yaml` 同步到 0.4.0-rc.1 / Cordis 4.3.0，保证 `npm ci` 与 `pnpm install --frozen-lockfile` 一致。
+- **验收**：`pnpm run typecheck`、`pnpm run build`、`pnpm test`（88 passed）、`pnpm peers check`、`check-pack`（19 files）全部通过；隔离临时 `DSH_HOME` 启动 0.4.0-rc.1 宿主冒烟验证插件 ACTIVE（projection 模式）且设置页图表经 RPC 正常渲染。

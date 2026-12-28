@@ -30,9 +30,9 @@ Hovering a bar, heatmap cell, or donut segment shows the exact breakdown:
 
 ## Compatibility & Verification
 
-- **Target Version**: DSH **0.3.0-rc.1** with Cordis **~4.2.0** (declared `peerDependencies: ^0.3.0-rc.1`, `devDependencies: 0.3.0-rc.1`).
-- **Verified Offline Gates**: TypeScript strict typecheck (`tsc`), automated test suite (87 passed), esbuild packaging (`lib/index.js`, `lib/client.js`, `lib/host/*.d.ts`), and tarball pack gate (`check-pack` with zero static assets) all pass under DSH 0.3.0-rc.1 type definitions and mock runtime environments.
-- **Unverified Boundaries**: Live runtime execution on a running production DSH 0.3.0-rc.1 host process, GUI browser mount, and live LLM provider inference remain unverified.
+- **Target Version**: DSH **0.4.0-rc.1** with Cordis **~4.3.0** (declared `peerDependencies: ^0.4.0-rc.1`, `devDependencies: 0.4.0-rc.1`, Cordis `~4.3.0`).
+- **Verified Gates**: TypeScript strict typecheck (`tsc`), automated test suite (88 passed), esbuild packaging (`lib/index.js`, `lib/client.js`, `lib/host/*.d.ts`), and tarball pack gate (`check-pack` with zero static assets) all pass under DSH 0.4.0-rc.1 type definitions. Isolated temporary-`DSH_HOME` host startup and settings-page rendering were smoke-tested with the 0.4.0-rc.1 runtime (host active in projection mode, RPC overview rendered without console or HTTP errors).
+- **Unverified Boundaries**: A production-profile long-running host and live LLM provider inference remain unverified.
 - **Core Invariants**: Live reads use immutable session snapshots and exact inherited-event counts for fork deduplication. Projection checkpoints use state version 7; original session logs and retained usage ledger rows are never deleted.
 
 ## Install
@@ -94,7 +94,7 @@ Source is TypeScript (strict) in `src/`, built with esbuild; the `lib/` outputs 
 | `src/shared/contract.ts` | Host↔client wire contract (single source of truth) |
 | `cordis.patch.yml` | Bundle patch: inserts the `usage-stats` row into the profile composition |
 
-The host serves an `overview` endpoint through `ctx.connection.rpc.handle('/usage-stats', …, { authority: 'loopback' })`; the browser calls it via `rpc.call('/usage-stats', 'overview', …)`. The overview carries `coverage` (session-record totals and the main/subagent usage split, shown beneath the sessions KPI), `topSessions`, `providers`, per-window session counts (`sessionCount` = last-30-days, `weekSessionCount` = last-7-days); providers are likewise windowed (`providers` = last-30-days, `week.providers` = last-7-days, `allTime.providers` = all-time) while `topSessions` stays all-time; plus the v0.1.0-shaped `days` / `totals` / `byModel` / `allTime` (the 7/30-day amounts and per-model split are rolled from `days` on the client; `All` uses `allTime`). Developed against DeepSeek Harness `0.1.0-rc.6`. Tests run on the Node built-in test runner (`npm test`); CI runs typecheck + build + test + the pack gate.
+The host serves an `overview` endpoint through `ctx.connection.rpc.handle('/usage-stats', …)` (DSH 0.4 removed the old `{ authority: 'loopback' }` option; the route is registered on the authenticated `webServer` and governed by Connection/WebServer host-origin and auth checks); the browser calls it via `rpc.call('/usage-stats', 'overview', …)`. The overview carries `coverage` (session-record totals and the main/subagent usage split, shown beneath the sessions KPI), `topSessions`, `providers`, per-window session counts (`sessionCount` = last-30-days, `weekSessionCount` = last-7-days); providers are likewise windowed (`providers` = last-30-days, `week.providers` = last-7-days, `allTime.providers` = all-time) while `topSessions` stays all-time; plus the v0.1.0-shaped `days` / `totals` / `byModel` / `allTime` (the 7/30-day amounts and per-model split are rolled from `days` on the client; `All` uses `allTime`). Developed against DeepSeek Harness `0.4.0-rc.1`. Tests run on the Node built-in test runner (`npm test`); CI runs typecheck + build + test + the pack gate.
 
 ## License
 

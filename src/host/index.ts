@@ -38,8 +38,9 @@ import { scanFallback } from './scan.ts'
 import type { HostConnection, HostLlm } from './types.ts'
 
 export const name = 'dsh-usage-panel'
-// Connection.rpc registers routes on webServer via the calling plugin context.
-export const inject = ['timer', 'connection', 'webServer']
+// DSH 0.4 registers RPC channels on webServer via the calling plugin context.
+// No timer service is injected: the host performs demand-driven scans only.
+export const inject = ['connection', 'webServer']
 
 const STALE_MS = 10 * 60 * 1000 // cache freshness window
 
@@ -523,7 +524,9 @@ export async function apply(ctx: Context): Promise<void> {
     return startScan()
   }
 
-  // RPC channel for the browser half: /usage-stats/overview.
+  // RPC channel for the browser half: /usage-stats/overview. DSH 0.4's
+  // connection.rpc.handle(channel, handler) registers an authenticated
+  // webServer route owned by this fiber; no per-channel authority option exists.
   const disposeRpc =
     connection &&
     connection.rpc.handle(
@@ -547,14 +550,13 @@ export async function apply(ctx: Context): Promise<void> {
           error: { code: 'bad-request', message: 'unknown endpoint: ' + String(endpoint), details: { issues: [] } },
         })
       },
-      { authority: 'loopback' },
     )
 
   // Historical backfill is demand-driven: no startup or idle full-log scans.
 
   ctx.effect(() => async () => {
     disposed = true
-    if (disposeRpc) disposeRpc()
+    if (disposeRpc) await disposeRpc()
     await inflight?.catch(() => undefined)
     await Promise.allSettled([...liveCaptureTails.values()])
     const ledger = await historyReady

@@ -1,16 +1,7 @@
 // dsh-usage-panel · host-side structural types for services the plugin uses
 // at runtime but whose host-side type packages are not public: the Cordis
 // `connection` service (RPC) and the `llm` service (provider directory).
-// The runtime shapes below are exactly what v0.1.0 already exercised.
-
-// `ctx.interval` comes from @deepseek-ai/cordis-plugin-timer at runtime.
-// The augmentation is declared locally so the built bundle has NO runtime
-// import of that devDependency (consumers never install devDeps).
-declare module '@deepseek-ai/cordis' {
-  interface Context {
-    interval(callback: () => void, delay: number): () => void
-  }
-}
+// The structural shapes below reflect the DSH 0.4.0 host runtime.
 
 export interface HostRpcResult<T> {
   ok: boolean
@@ -19,11 +10,21 @@ export interface HostRpcResult<T> {
 }
 
 export interface HostRpcHandle {
+  /**
+   * DSH 0.4 signature: register one authenticated absolute channel prefix.
+   * The handler receives (endpoint, payload, signal, peer); this plugin only
+   * needs the first two. Authorization is enforced by Connection/WebServer on
+   * the registered route; the old `{ authority: 'loopback' }` argument is gone.
+   */
   handle(
-    path: string,
-    handler: (endpoint: string, payload: unknown) => Promise<HostRpcResult<unknown>>,
-    options: { authority: 'loopback' },
-  ): () => void
+    channel: string,
+    handler: (
+      endpoint: string,
+      payload: unknown,
+      signal: AbortSignal,
+      peer: unknown,
+    ) => Promise<HostRpcResult<unknown>>,
+  ): () => Promise<void>
 }
 
 export interface HostConnection {

@@ -1,8 +1,3 @@
-declare module '@deepseek-ai/cordis' {
-    interface Context {
-        interval(callback: () => void, delay: number): () => void;
-    }
-}
 export interface HostRpcResult<T> {
     ok: boolean;
     value?: T;
@@ -13,9 +8,13 @@ export interface HostRpcResult<T> {
     };
 }
 export interface HostRpcHandle {
-    handle(path: string, handler: (endpoint: string, payload: unknown) => Promise<HostRpcResult<unknown>>, options: {
-        authority: 'loopback';
-    }): () => void;
+    /**
+     * DSH 0.4 signature: register one authenticated absolute channel prefix.
+     * The handler receives (endpoint, payload, signal, peer); this plugin only
+     * needs the first two. Authorization is enforced by Connection/WebServer on
+     * the registered route; the old `{ authority: 'loopback' }` argument is gone.
+     */
+    handle(channel: string, handler: (endpoint: string, payload: unknown, signal: AbortSignal, peer: unknown) => Promise<HostRpcResult<unknown>>): () => Promise<void>;
 }
 export interface HostConnection {
     rpc: HostRpcHandle;

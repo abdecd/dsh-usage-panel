@@ -30,9 +30,9 @@
 
 ## 兼容性与验证状态
 
-- **目标版本**：面向 DSH **0.3.0-rc.1** 与 Cordis **~4.2.0**（声明 `peerDependencies: ^0.3.0-rc.1`，`devDependencies: 0.3.0-rc.1`）。
-- **已确证门禁**：TypeScript 严格类型检查（`tsc`）、自动化测试套件（87 项全部通过）、esbuild 产物构建（`lib/index.js`、`lib/client.js`、`lib/host/*.d.ts`）以及打包门禁（`check-pack` 验证 19 个文件无静态资产泄漏）均已在 DSH 0.3.0-rc.1 类型与隔离测试环境中验证通过。
-- **未验证边界**：在生产 Profile 宿主守护进程真实启动、Web GUI 浏览器挂载以及真实 LLM Provider 推理流量均未做实机验证，不扩大宣称未经测试的运行时兼容性。
+- **目标版本**：面向 DSH **0.4.0-rc.1** 与 Cordis **~4.3.0**（声明 `peerDependencies: ^0.4.0-rc.1`，`devDependencies: 0.4.0-rc.1`，Cordis `~4.3.0`）。
+- **已确证门禁**：TypeScript 严格类型检查（`tsc`）、自动化测试套件（88 项全部通过）、esbuild 产物构建（`lib/index.js`、`lib/client.js`、`lib/host/*.d.ts`）以及打包门禁（`check-pack` 验证 19 个文件无静态资产泄漏）均已在 DSH 0.4.0-rc.1 类型与隔离测试环境中验证通过。另以隔离临时 `DSH_HOME` 启动 0.4.0-rc.1 宿主做过冒烟验证：Host 以 projection 模式激活，设置页经 RPC 正常渲染，无控制台/HTTP 错误。
+- **未验证边界**：生产 Profile 长期运行以及真实 LLM Provider 推理流量仍未做实机验证，不扩大宣称未经测试的运行时兼容性。
 - **核心口径**：实时读取使用不可变会话快照，按精确继承事件数去重 Fork 用量。投影状态版本升级到 7；不会修改或删除原始日志，已保留的统计账本行长期留存。
 
 ## 安装
@@ -94,7 +94,7 @@ Host 半聚合持久化会话日志与独立的历史统计账本：
 | `src/shared/contract.ts` | host↔client wire 契约（单一来源） |
 | `cordis.patch.yml` | Bundle patch：向 profile 组合插入 `usage-stats` 行 |
 
-Host 通过 `ctx.connection.rpc.handle('/usage-stats', …, { authority: 'loopback' })` 提供 `overview` 端点，浏览器经 `rpc.call('/usage-stats', 'overview', …)` 调用。overview 载荷包含 `coverage`（总会话数与主/子代理用量拆分，展示于会话数量 KPI 次级文字）、`topSessions`、`providers`，会话数量按窗口提供 `sessionCount`（最近 30 天有用量会话）与 `weekSessionCount`（最近 7 天有用量会话）；服务商同样按窗口提供 `providers`（最近 30 天）/ `week.providers`（最近 7 天）/ `allTime.providers`（全历史），而 `topSessions` 保持全历史口径；并保留 v0.1.0 形态的 `days` / `totals` / `byModel` / `allTime`（7 天 / 30 天的金额与分模型在客户端由 `days` 滚动，`全部` 用 `allTime`）。基于 DeepSeek Harness `0.1.0-rc.6` 开发验证。测试使用 Node 内置 test runner（`npm test`）；CI 执行 typecheck + build + test + 打包门禁。
+Host 通过 `ctx.connection.rpc.handle('/usage-stats', …)` 提供 `overview` 端点（DSH 0.4 已移除旧的 `{ authority: 'loopback' }` 参数；路由注册在需认证的 `webServer` 上，由 Connection/WebServer 的 Host/Origin 与认证策略约束），浏览器经 `rpc.call('/usage-stats', 'overview', …)` 调用。overview 载荷包含 `coverage`（总会话数与主/子代理用量拆分，展示于会话数量 KPI 次级文字）、`topSessions`、`providers`，会话数量按窗口提供 `sessionCount`（最近 30 天有用量会话）与 `weekSessionCount`（最近 7 天有用量会话）；服务商同样按窗口提供 `providers`（最近 30 天）/ `week.providers`（最近 7 天）/ `allTime.providers`（全历史），而 `topSessions` 保持全历史口径；并保留 v0.1.0 形态的 `days` / `totals` / `byModel` / `allTime`（7 天 / 30 天的金额与分模型在客户端由 `days` 滚动，`全部` 用 `allTime`）。基于 DeepSeek Harness `0.4.0-rc.1` 开发验证。测试使用 Node 内置 test runner（`npm test`）；CI 执行 typecheck + build + test + 打包门禁。
 
 ## License
 

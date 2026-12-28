@@ -6,7 +6,7 @@ import { createSession, attempt, TestData } from './session-fixture.ts'
 import { type Session, SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
 import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import { usagePanelProjectionDefinition } from '../src/host/projection-unit.ts'
-import { listPersistenceRevisions } from '../src/host/index.ts'
+import { apply as applyHost, inject as hostInject, listPersistenceRevisions } from '../src/host/index.ts'
 import { scanFallback } from '../src/host/scan.ts'
 import { usageLedgerKey } from '../src/host/history.ts'
 
@@ -25,26 +25,63 @@ function fork(service?: TestData) {
   return child
 }
 
-test('0.3.0-rc.1 target peer dependencies and cohort consistency', () => {
+test('0.4.0-rc.1 target peer dependencies and cohort consistency', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   const peerDeps = pkg.peerDependencies || {}
   const devDeps = pkg.devDependencies || {}
 
-  // All @deepseek-ai/dsh-* peer dependencies must use exact ^0.3.0-rc.1 range
+  // All @deepseek-ai/dsh-* peer dependencies must use exact ^0.4.0-rc.1 range
   for (const [name, range] of Object.entries(peerDeps)) {
     if (name.startsWith('@deepseek-ai/dsh-')) {
-      assert.equal(range, '^0.3.0-rc.1', `peerDependency ${name} should have exact '^0.3.0-rc.1' range, got ${range}`)
+      assert.equal(range, '^0.4.0-rc.1', `peerDependency ${name} should have exact '^0.4.0-rc.1' range, got ${range}`)
     }
   }
 
-  // All @deepseek-ai/dsh-* devDependencies must be 0.3.0-rc.1 exact cohort
+  // All @deepseek-ai/dsh-* devDependencies must be 0.4.0-rc.1 exact cohort
   for (const [name, ver] of Object.entries(devDeps)) {
     if (name.startsWith('@deepseek-ai/dsh-')) {
-      assert.equal(ver, '0.3.0-rc.1', `devDependency ${name} should be exact '0.3.0-rc.1', got ${ver}`)
+      assert.equal(ver, '0.4.0-rc.1', `devDependency ${name} should be exact '0.4.0-rc.1', got ${ver}`)
     }
   }
 
   assert.equal(pkg.version, '0.2.0', 'Plugin self version should remain 0.2.0 (no selfbump)')
+  assert.equal(peerDeps['@deepseek-ai/cordis'], '~4.3.0', 'DSH 0.4 cohort requires Cordis ~4.3.0')
+  assert.equal(devDeps['@deepseek-ai/cordis'], '~4.3.0', 'dev Cordis cohort should match the host peer')
+})
+
+test('0.4 host plugin injects only DSH 0.4 web services and activates without timer', async () => {
+  // The old `timer` service no longer exists in DSH 0.4 (its replacement is
+  // std:timer, and this plugin never used it after scans became demand-driven).
+  assert.deepEqual([...hostInject].sort(), ['connection', 'webServer'])
+  assert.equal(hostInject.includes('timer'), false)
+
+  const ctx = new Context()
+  try {
+    let rpcHandles = 0
+    await ctx.plugin({
+      name: 'mock-dsh-04-web-services',
+      apply(child: Context) {
+        child.provide('webServer', { register: () => () => {} })
+        child.provide('connection', {
+          rpc: {
+            handle(channel: string, _handler: unknown, ...extra: unknown[]) {
+              assert.equal(channel, '/usage-stats')
+              assert.equal(extra.length, 0, 'DSH 0.4 handle must be called without the removed authority option')
+              rpcHandles += 1
+              return async () => {}
+            },
+          },
+        })
+      },
+    })
+    const fiber = await ctx.plugin({ name: 'dsh-usage-panel', inject: hostInject, apply: applyHost })
+    // FiberState.ACTIVE === 2; a missing injected service leaves it PENDING (0).
+    assert.equal(fiber.state, 2, 'host plugin should activate once connection + webServer are present')
+    assert.equal(rpcHandles, 1)
+    await fiber.dispose()
+  } finally {
+    await ctx.fiber.dispose()
+  }
 })
 
 test('rc.2 persistence list() revisions keep unchanged sessions on the ledger cache', async () => {

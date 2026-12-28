@@ -34,7 +34,7 @@ test('host does not scan on startup or schedule idle scans; concurrent RPCs shar
   const ctx = {
     get(name: string) {
       if (name === 'sessionQuery') return { listSessions: async () => { lists++; return [] } }
-      if (name === 'connection') return { rpc: { handle(_channel: string, handler: any) { rpc = handler; return () => {} } } }
+      if (name === 'connection') return { rpc: { handle(...args: any[]) { assert.equal(args.length, 2, 'DSH 0.4 handle takes channel + handler only'); rpc = args[1]; return async () => {} } } }
     },
     on() {},
     interval() { assert.fail('no idle scan timer') },
